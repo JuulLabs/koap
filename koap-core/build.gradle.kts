@@ -21,7 +21,6 @@ kotlin {
     js().browser()
     wasmJs().browser()
 
-    macosX64()
     macosArm64()
     iosArm64()
     iosSimulatorArm64()
