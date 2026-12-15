@@ -85,6 +85,7 @@ import com.juul.koap.Message.Udp.Type.Reset
  *
  * @see decodeUdp
  * @see decodeTcp
+ * @throws IllegalArgumentException if a TCP frame is truncated or has invalid fields.
  */
 inline fun <reified T : Message> ByteArray.decode(): T =
     when (T::class) {
@@ -132,6 +133,8 @@ fun ByteArray.decodeUdp(): Message.Udp {
  * |1 1 1 1 1 1 1 1|    Payload (if any) ...
  * +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
  * ```
+ *
+ * @throws IllegalArgumentException if the frame is truncated or has invalid fields.
  */
 fun ByteArray.decodeTcp(): Message.Tcp {
     val header = decodeTcpHeader()
@@ -184,6 +187,8 @@ fun ByteArray.decode(
  * val content = encoded.copyRange(header.size, encoded.size)
  * val message = content.decode(header, offset = 0)
  * ```
+ *
+ * @throws IllegalArgumentException if [offset] is out of bounds or the content is truncated or invalid.
  */
 fun ByteArray.decode(
     header: Header.Tcp,
@@ -198,7 +203,16 @@ private fun ByteArray.decodeContent(
     header: Header,
     offset: Int,
 ): Message {
-    val endIndex = if (header is Header.Tcp) offset + header.length.toInt() else size
+    val endIndex = if (header is Header.Tcp) {
+        require(offset in 0..size) { "TCP content offset $offset is outside the buffer of size $size" }
+        val available = size - offset
+        require(header.length in 0L..available.toLong()) {
+            "TCP content length ${header.length} is outside the available range 0..$available"
+        }
+        offset + header.length.toInt()
+    } else {
+        size
+    }
     return withReader(offset, endIndex) {
         // |7 6 5 4 3 2 1 0|7 6 5 4 3 2 1 0|7 6 5 4 3 2 1 0|7 6 5 4 3 2 1 0|
         // +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
@@ -291,6 +305,10 @@ fun ByteArray.decodeUdpHeader(): Header.Udp = withReader {
  * |      Code     | Token (if any, TKL bytes) ...
  * +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
  * ```
+ *
+ * The declared content length is returned even if the receiver contains only the header.
+ *
+ * @throws IllegalArgumentException if the header is truncated or has invalid fields.
  */
 fun ByteArray.decodeTcpHeader(): Header.Tcp = withReader {
     // |7 6 5 4 3 2 1 0|
@@ -387,7 +405,7 @@ internal fun ByteArrayReader.readOption(preceding: Format?): Option? {
         in 0..12 -> optionDelta  // No Extended Delta
         13 -> readUByte() + 13   //  8-bit unsigned integer
         14 -> readUShort() + 269 // 16-bit unsigned integer
-        else -> error("Invalid option delta $optionDelta")
+        else -> throw IllegalArgumentException("Invalid option delta $optionDelta")
     }
 
     // +-------------------------------+
@@ -399,7 +417,7 @@ internal fun ByteArrayReader.readOption(preceding: Format?): Option? {
         in 0..12 -> optionLength // No Extended Length
         13 -> readUByte() + 13   //  8-bit unsigned integer
         14 -> readUShort() + 269 // 16-bit unsigned integer
-        else -> error("Invalid option length $optionLength")
+        else -> throw IllegalArgumentException("Invalid option length $optionLength")
     }
 
     return when (val number = (preceding?.number ?: 0) + delta) {
