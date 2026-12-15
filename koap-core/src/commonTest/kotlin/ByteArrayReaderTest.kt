@@ -4,10 +4,20 @@ import com.juul.koap.readNumberOfLength
 import com.juul.koap.reader
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ByteArrayReaderTest {
+
+    @Test
+    fun readerRejectsInvalidBounds() {
+        val bytes = byteArrayOf(0)
+
+        assertFailsWith<IllegalArgumentException> { bytes.reader(startIndex = -1) }
+        assertFailsWith<IllegalArgumentException> { bytes.reader(startIndex = 1, endIndex = 0) }
+        assertFailsWith<IllegalArgumentException> { bytes.reader(endIndex = 2) }
+    }
 
     @Test
     fun readUShortWithValueOf1AtAnOffset() {
