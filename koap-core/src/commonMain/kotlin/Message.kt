@@ -486,8 +486,8 @@ sealed class Message {
             val more: Boolean
             val size: Size
 
-            @Suppress("ktlint:standard:enum-entry-name-case")
             // Note: Ordering is important as ordinal is used in `Block.intValue`.
+            @Suppress("ktlint:standard:enum-entry-name-case")
             enum class Size(val bytes: Int) {
                 `16`(16),
                 `32`(32),
