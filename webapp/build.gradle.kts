@@ -18,10 +18,10 @@ kotlin {
             implementation(project(":koap-core"))
             implementation(libs.kotlinx.coroutines.js)
             implementation(libs.kotlinx.serialization.json)
-            implementation(npm("buffer", "6.0.3"))
-            implementation(npm("cbor", "8.1.0"))
-            implementation(npm("process", "0.11.10"))
-            implementation(npm("stream-browserify", "3.0.0"))
+            npm("buffer", "6.0.3")
+            npm("cbor", "8.1.0")
+            npm("process", "0.11.10")
+            npm("stream-browserify", "3.0.0")
         }
 
         jsTest.dependencies {
