@@ -1,5 +1,6 @@
 package com.juul.koap.test
 
+import com.juul.koap.Header
 import com.juul.koap.Message
 import com.juul.koap.Message.Code.Method.GET
 import com.juul.koap.Message.Code.Method.POST
@@ -31,11 +32,14 @@ import com.juul.koap.Message.Option.UriPort
 import com.juul.koap.Message.Udp.Type.Confirmable
 import com.juul.koap.blockSizeOf
 import com.juul.koap.decode
+import com.juul.koap.decodeTcp
+import com.juul.koap.decodeTcpHeader
 import com.juul.koap.encode
 import com.juul.koap.readOption
 import com.juul.koap.reader
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 @ExperimentalStdlibApi // for `encodeToByteArray`
 class DecoderTest {
@@ -127,6 +131,53 @@ class DecoderTest {
             expected = message,
             actual = message.encode().decode(),
         )
+    }
+
+    @Test
+    fun decodeTcpWithExtendedLengthRequiresCompleteContent() {
+        val message = Message.Tcp(
+            code = GET,
+            token = 0,
+            options = emptyList(),
+            payload = ByteArray(66_000),
+        )
+        val encoded = message.encode()
+        val header = encoded.decodeTcpHeader()
+
+        assertEquals(message, encoded.decodeTcp())
+        assertEquals(header, encoded.copyOf(header.size).decodeTcpHeader())
+        assertFailsWith<IllegalArgumentException> {
+            encoded.copyOf(encoded.size - 1).decodeTcp()
+        }
+    }
+
+    @Test
+    fun decodeTcpContentRejectsLengthBeyondIntRange() {
+        val header = Header.Tcp(
+            size = 0,
+            length = Int.MAX_VALUE.toLong() + 1,
+            code = GET,
+            token = 0,
+        )
+
+        assertFailsWith<IllegalArgumentException> {
+            byteArrayOf().decode(header)
+        }
+    }
+
+    @Test
+    fun decodeTcpRejectsTruncatedEightByteToken() {
+        val message = Message.Tcp(
+            code = GET,
+            token = Long.MAX_VALUE,
+            options = emptyList(),
+            payload = byteArrayOf(),
+        )
+        val encoded = message.encode()
+
+        assertFailsWith<IllegalArgumentException> {
+            encoded.copyOf(encoded.size - 1).decodeTcp()
+        }
     }
 
     @Test

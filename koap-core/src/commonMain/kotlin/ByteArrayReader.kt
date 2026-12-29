@@ -23,45 +23,44 @@ internal class ByteArrayReader(
     private val endIndex: Int = bytes.size,
 ) {
 
-    var index = startIndex
-
-    fun exhausted(): Boolean = index >= endIndex
-
-    private fun checkIndex() {
-        if (index >= endIndex) {
-            throw IndexOutOfBoundsException(
-                "Cannot read when index is at or beyond endIndex (index=$index, endIndex=$endIndex)",
-            )
+    init {
+        require(startIndex in 0..endIndex && endIndex <= bytes.size) {
+            "Invalid byte range [$startIndex, $endIndex) for buffer of size ${bytes.size}"
         }
     }
 
+    var index = startIndex
+        private set
+
+    fun exhausted(): Boolean = index >= endIndex
+
     private fun checkLength(length: Int) {
-        check(index + length <= endIndex) {
-            "Cannot read byte range $index..${index + length} as it spans beyond endIndex of $endIndex"
+        require(length in 0..(endIndex - index)) {
+            "Cannot read $length bytes at index $index with endIndex $endIndex"
         }
     }
 
     /** Reads 1-byte to acquire an 8-bit unsigned int. */
     fun readUByte(): Int {
-        checkIndex()
+        checkLength(1)
         return bytes[index++].toInt() and 0xFF
     }
 
     /** Reads 2-bytes to acquire a 16-bit unsigned int. */
     fun readUShort(): Int {
-        checkIndex()
+        checkLength(1)
         return ((bytes[index++].toInt() and 0xFF) shl 8) or readUByte()
     }
 
     /** Reads 3-bytes to acquire a 24-bit unsigned int. */
     fun readUInt24(): Int {
-        checkIndex()
+        checkLength(1)
         return ((bytes[index++].toInt() and 0xFF) shl 16) or readUShort()
     }
 
     /** Reads 4-bytes to acquire a 32-bit unsigned int. */
     fun readUInt(): Long {
-        checkIndex()
+        checkLength(1)
         return ((bytes[index++].toLong() and 0xFF) shl 24) or readUInt24().toLong()
     }
 
@@ -76,14 +75,7 @@ internal class ByteArrayReader(
     }
 
     /** Reads 8-bytes to acquire a 64-bit signed int. */
-    fun readLong(): Long {
-        checkIndex()
-        return ((bytes[index++].toLong() and 0xFF) shl 56) or
-            ((bytes[index++].toLong() and 0xFF) shl 48) or
-            ((bytes[index++].toLong() and 0xFF) shl 40) or
-            ((bytes[index++].toLong() and 0xFF) shl 32) or
-            readUInt()
-    }
+    fun readLong(): Long = readNLong(Long.SIZE_BYTES)
 
     /** Reads bytes from [index] (inclusive) to [endIndex] (exclusive). */
     fun readByteArray(): ByteArray {
